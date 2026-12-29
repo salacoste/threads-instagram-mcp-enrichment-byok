@@ -24,6 +24,26 @@
                                                                      [ Operator's Licensed Provider / DWH ]
 ```
 
+## Installation
+
+### Homebrew (macOS & Linux)
+
+```sh
+brew install --cask salacoste/tap/threads-instagram-mcp-enrichment-byok
+```
+
+### Prebuilt Binaries (GitHub Releases)
+
+Download signed multi-arch archives (`darwin`, `linux`, `windows` × `amd64`, `arm64`) with SHA-256 checksums, SPDX SBOMs, keyless Cosign signatures, and SLSA build provenance from [GitHub Releases](https://github.com/salacoste/threads-instagram-mcp-enrichment-byok/releases).
+
+### Container Image (GHCR)
+
+Multi-arch (`linux/amd64`, `linux/arm64`) distroless non-root images are published to GitHub Container Registry and signed with Cosign:
+
+```sh
+docker pull ghcr.io/salacoste/threads-instagram-mcp-enrichment-byok:1.0.1
+```
+
 ## 30-Second Quickstart (`mock` Adapter + `threads-instagram-mcp v1.6.0`)
 
 Test the full `/v1` enrichment pipeline locally in 30 seconds with zero paid API keys:
@@ -166,10 +186,13 @@ You can run `threads-instagram-mcp-enrichment-byok mcp` directly as an independe
 
 ## Docker & Docker Compose
 
-Build the distroless non-root container image:
+Pull the signed multi-arch distroless non-root image from GHCR (or build locally from source):
 
 ```sh
-docker build -t threads-instagram-mcp-enrichment-byok:1.0.0 .
+docker pull ghcr.io/salacoste/threads-instagram-mcp-enrichment-byok:1.0.1
+
+# Or build locally from source:
+docker build -t threads-instagram-mcp-enrichment-byok:1.0.1 .
 ```
 
 Run the sidecar next to `ghcr.io/salacoste/threads-instagram-mcp:1.6.0` using [`docker-compose.yml`](docker-compose.yml):
