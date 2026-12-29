@@ -14,6 +14,7 @@
 
 services:
   byok-enrichment:
+    image: ghcr.io/salacoste/threads-instagram-mcp-enrichment-byok:latest
     build:
       context: .
       dockerfile: Dockerfile

@@ -1,0 +1,125 @@
+version: 2
+
+project_name: threads-instagram-mcp-enrichment-byok
+
+builds:
+  - id: threads-instagram-mcp-enrichment-byok
+    main: ./cmd/threads-instagram-mcp-enrichment-byok
+    binary: threads-instagram-mcp-enrichment-byok
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - darwin
+      - linux
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{.Version}} -X main.commit={{.ShortCommit}}
+
+archives:
+  - id: default
+    ids:
+      - threads-instagram-mcp-enrichment-byok
+    name_template: "threads-instagram-mcp-enrichment-byok_{{ .Os }}_{{ .Arch }}"
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+dockers_v2:
+  - id: threads-instagram-mcp-enrichment-byok
+    ids:
+      - threads-instagram-mcp-enrichment-byok
+    dockerfile: Dockerfile
+    # The existing multi-stage Dockerfile builds the zero-dep binary from source.
+    extra_files:
+      - go.mod
+      - cmd/threads-instagram-mcp-enrichment-byok
+      - internal
+    build_args:
+      VERSION: "{{ .Version }}"
+      COMMIT: "{{ .ShortCommit }}"
+    images:
+      - "ghcr.io/{{ .Env.GITHUB_REPOSITORY_OWNER }}/threads-instagram-mcp-enrichment-byok"
+    tags:
+      - "{{ .Version }}"
+      - latest
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    labels:
+      org.opencontainers.image.title: "threads-instagram-mcp-enrichment-byok"
+      org.opencontainers.image.description: "Zero-dependency Go BYOK enrichment sidecar and standalone MCP server for threads-instagram-mcp"
+      org.opencontainers.image.source: "https://github.com/salacoste/threads-instagram-mcp-enrichment-byok"
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.licenses: "MIT"
+
+sboms:
+  - id: archive-sbom
+    artifacts: archive
+    cmd: syft
+    documents:
+      - "{{ .ArtifactName }}.sbom.json"
+    args:
+      - "$artifact"
+      - "--output"
+      - "spdx-json=$document"
+
+signs:
+  - id: checksum-cosign
+    cmd: cosign
+    signature: "${artifact}.sig"
+    certificate: "${artifact}.pem"
+    artifacts: checksum
+    args:
+      - sign-blob
+      - --yes
+      - "--output-certificate=${certificate}"
+      - "--output-signature=${signature}"
+      - "${artifact}"
+
+docker_signs:
+  - id: docker-cosign
+    cmd: cosign
+    artifacts: all
+    args:
+      - sign
+      - --yes
+      - "${artifact}@${digest}"
+
+homebrew_casks:
+  - name: threads-instagram-mcp-enrichment-byok
+    ids:
+      - default
+    binaries:
+      - threads-instagram-mcp-enrichment-byok
+    homepage: "https://github.com/salacoste/threads-instagram-mcp-enrichment-byok"
+    description: "Zero-dependency Go BYOK enrichment sidecar and standalone MCP server for threads-instagram-mcp"
+    license: MIT
+    hooks:
+      post:
+        install: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/threads-instagram-mcp-enrichment-byok"]
+          end
+    skip_upload: '{{ if eq (envOrDefault "HOMEBREW_TAP_GITHUB_TOKEN" "") "" }}true{{ else }}auto{{ end }}'
+    repository:
+      owner: "{{ .Env.GITHUB_REPOSITORY_OWNER }}"
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+
+release:
+  github:
+    owner: salacoste
+    name: threads-instagram-mcp-enrichment-byok
