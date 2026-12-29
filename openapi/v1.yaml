@@ -1,0 +1,203 @@
+openapi: 3.1.0
+info:
+  title: threads-instagram-mcp BYOK Enrichment Contract
+  version: "1.0.0"
+  description: >
+    Neutral, vendor-agnostic /v1 JSON HTTP contract implemented by
+    threads-instagram-mcp-enrichment-byok for out-of-core external enrichment.
+servers:
+  - url: https://enrich.example.com
+security:
+  - bearerAuth: []
+paths:
+  /healthz:
+    get:
+      operationId: healthz
+      security: []
+      responses:
+        "200":
+          description: Liveness probe
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, adapter]
+                properties:
+                  status: { type: string, enum: [ok] }
+                  adapter: { type: string }
+  /readyz:
+    get:
+      operationId: readyz
+      security: []
+      responses:
+        "200":
+          description: Readiness probe
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, adapter]
+                properties:
+                  status: { type: string, enum: [ready] }
+                  adapter: { type: string }
+  /v1/profile/lookup:
+    post:
+      operationId: lookupProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform, handle]
+              properties:
+                platform: { type: string, enum: [instagram, threads] }
+                handle: { type: string, pattern: "^[a-z0-9._]{1,30}$" }
+      responses:
+        "200":
+          description: Normalized profile DTO
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrichedProfile"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/ErrorResponse"
+        "501":
+          $ref: "#/components/responses/ErrorResponse"
+        "502":
+          $ref: "#/components/responses/ErrorResponse"
+  /v1/posts/recent:
+    post:
+      operationId: listRecentPosts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform, handle]
+              properties:
+                platform: { type: string, enum: [instagram, threads] }
+                handle: { type: string, pattern: "^[a-z0-9._]{1,30}$" }
+                limit: { type: integer, minimum: 1, maximum: 25, default: 10 }
+                cursor: { type: string, maxLength: 512 }
+      responses:
+        "200":
+          description: Normalized recent posts page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrichedPostsPage"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/ErrorResponse"
+        "501":
+          $ref: "#/components/responses/ErrorResponse"
+        "502":
+          $ref: "#/components/responses/ErrorResponse"
+  /v1/topic/search:
+    post:
+      operationId: searchTopic
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform, query]
+              properties:
+                platform: { type: string, enum: [instagram, threads] }
+                query: { type: string, minLength: 1, maxLength: 200 }
+                limit: { type: integer, minimum: 1, maximum: 25, default: 10 }
+                cursor: { type: string, maxLength: 512 }
+      responses:
+        "200":
+          description: Normalized topic search posts page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrichedPostsPage"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/ErrorResponse"
+        "501":
+          $ref: "#/components/responses/ErrorResponse"
+        "502":
+          $ref: "#/components/responses/ErrorResponse"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  responses:
+    ErrorResponse:
+      description: Structured error response
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, code]
+            properties:
+              error: { type: string }
+              code: { type: string }
+              details: { type: object }
+  schemas:
+    EnrichedProfile:
+      type: object
+      required: [platform, handle]
+      properties:
+        platform: { type: string, enum: [instagram, threads] }
+        handle: { type: string }
+        external_id: { type: string }
+        name: { type: string, maxLength: 256 }
+        biography: { type: string, maxLength: 512 }
+        website: { type: string, maxLength: 256 }
+        profile_picture_url: { type: string, format: uri }
+        followers_count: { type: integer, minimum: 0 }
+        follows_count: { type: integer, minimum: 0 }
+        media_count: { type: integer, minimum: 0 }
+        verified: { type: boolean }
+        category: { type: string }
+        engagement_rate: { type: number }
+        captured_at: { type: string, format: date-time }
+    EnrichedPost:
+      type: object
+      required: [id, platform]
+      properties:
+        id: { type: string }
+        platform: { type: string, enum: [instagram, threads] }
+        author_username: { type: string, maxLength: 256 }
+        media_type: { type: string }
+        media_product_type: { type: string }
+        caption: { type: string, maxLength: 4096 }
+        permalink: { type: string, format: uri }
+        timestamp: { type: string, format: date-time }
+        like_count: { type: integer }
+        comments_count: { type: integer }
+        views_count: { type: integer }
+        replies_count: { type: integer }
+        reposts_count: { type: integer }
+        quotes_count: { type: integer }
+    EnrichedPostsPage:
+      type: object
+      required: [platform, posts]
+      properties:
+        platform: { type: string, enum: [instagram, threads] }
+        handle: { type: string }
+        query: { type: string }
+        posts:
+          type: array
+          maxItems: 25
+          items:
+            $ref: "#/components/schemas/EnrichedPost"
+        next_cursor: { type: string }

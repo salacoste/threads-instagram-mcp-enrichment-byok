@@ -1,0 +1,21 @@
+# Binaries
+/threads-instagram-mcp-enrichment-byok
+/bin/
+*.exe
+*.out
+*.test
+
+# Coverage & temp
+coverage.txt
+*.prof
+
+# Local env & secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/

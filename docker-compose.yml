@@ -1,0 +1,73 @@
+# Plug-and-play BYOK enrichment sidecar wired alongside threads-instagram-mcp v1.6.0.
+#
+# Quick start (replace EXAMPLE_* values via a local .env file before production use):
+#   1. Seed the matching BYOK key into threads-instagram-mcp's encrypted vault:
+#      printf '%s\n' "${BYOK_SIDECAR_API_KEY:-EXAMPLE_BYOK_SIDECAR_KEY}" | \
+#        docker compose run --rm -T threads-instagram-mcp \
+#        intel byok set-key --key-stdin --principal=default --db-path=/var/lib/threads-instagram-mcp/state.db
+#   2. Start both services:
+#      docker compose up -d
+#
+# For production deployments across hosts, enable native TLS on byok-enrichment
+# (--tls-cert=/certs/tls.crt --tls-key=/certs/tls.key) and point
+# --enrichment-provider-url to https://byok-enrichment:8787.
+
+services:
+  byok-enrichment:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      BYOK_SIDECAR_API_KEY: ${BYOK_SIDECAR_API_KEY:-EXAMPLE_BYOK_SIDECAR_KEY}
+      # Uncomment and configure for commercial adapters:
+      # MODASH_API_KEY: ${MODASH_API_KEY:-}
+      # HYPEAUDITOR_AUTH_ID: ${HYPEAUDITOR_AUTH_ID:-}
+      # HYPEAUDITOR_API_TOKEN: ${HYPEAUDITOR_API_TOKEN:-}
+      # APIFY_API_TOKEN: ${APIFY_API_TOKEN:-}
+      # APIFY_PROFILE_ACTOR: ${APIFY_PROFILE_ACTOR:-}
+      # APIFY_POSTS_ACTOR: ${APIFY_POSTS_ACTOR:-}
+      # APIFY_TOPIC_ACTOR: ${APIFY_TOPIC_ACTOR:-}
+      # DWH_BASE_URL: ${DWH_BASE_URL:-}
+      # DWH_BEARER_TOKEN: ${DWH_BEARER_TOKEN:-}
+    command:
+      - serve
+      - --listen=127.0.0.1:8787
+      - --adapter=${BYOK_ADAPTER:-mock}
+      - --api-key-env=BYOK_SIDECAR_API_KEY
+      - --rate-limit-rps=10
+    networks:
+      - byok-internal
+
+  threads-instagram-mcp:
+    image: ghcr.io/salacoste/threads-instagram-mcp:1.6.0
+    restart: unless-stopped
+    depends_on:
+      - byok-enrichment
+    # Share the loopback namespace of byok-enrichment so --enrichment-provider-allow-loopback
+    # works cleanly in daemon mode without exposing the sidecar to any external network.
+    network_mode: "service:byok-enrichment"
+    volumes:
+      - mcp-state:/var/lib/threads-instagram-mcp
+    command:
+      - serve
+      - --mode=daemon
+      - --db-path=/var/lib/threads-instagram-mcp/state.db
+      - --toolsets=threads.read,threads.write,media,accounts,ops,intel,intel.byok
+      - --enable-intel-byok
+      - --intel-byok-ack
+      - --enrichment-provider-url=http://127.0.0.1:8787
+      - --enrichment-provider-allow-hosts=127.0.0.1
+      - --enrichment-provider-allow-loopback
+
+networks:
+  byok-internal:
+    driver: bridge
+
+volumes:
+  mcp-state:
